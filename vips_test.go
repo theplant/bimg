@@ -209,3 +209,23 @@ func readImage(file string) []byte {
 	defer img.Close()
 	return buf
 }
+
+func TestVipsExifShort(t *testing.T) {
+	cases := []struct {
+		in       string
+		expected string
+	}{
+		{"72/1", "72/1"},
+		{"Jolla (Jolla, ASCII, 6 components, 6 bytes)", "Jolla"},
+		{"(a) b (c)", "(a) b"},
+		{"a(b) c (d)", "a(b) c"},
+		{" (x)", ""},
+		{"", ""},
+	}
+
+	for _, c := range cases {
+		if got := vipsExifShort(c.in); got != c.expected {
+			t.Errorf("vipsExifShort(%q) = %q, want %q", c.in, got, c.expected)
+		}
+	}
+}
