@@ -617,7 +617,9 @@ int vips_find_trim_bridge(VipsImage *in, int *top, int *left, int *width, int *h
 
 	double background[3] = {r, g, b};
 	VipsArrayDouble *vipsBackground = vips_array_double_new(background, 3);
-	return vips_find_trim(in, top, left, width, height, "background", vipsBackground, "threshold", threshold, NULL);
+	int result = vips_find_trim(in, top, left, width, height, "background", vipsBackground, "threshold", threshold, NULL);
+	vips_area_unref(VIPS_AREA(vipsBackground));
+	return result;
 #else
 	return 0;
 #endif
