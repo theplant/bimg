@@ -216,11 +216,15 @@ func VipsIsTypeSupportedSave(t ImageType) bool {
 }
 
 func vipsExifStringTag(image *C.VipsImage, tag string) string {
-	return vipsExifShort(C.GoString(C.vips_exif_tag(image, C.CString(tag))))
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	return vipsExifShort(C.GoString(C.vips_exif_tag(image, ctag)))
 }
 
 func vipsExifIntTag(image *C.VipsImage, tag string) int {
-	return int(C.vips_exif_tag_to_int(image, C.CString(tag)))
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	return int(C.vips_exif_tag_to_int(image, ctag))
 }
 
 func vipsExifOrientation(image *C.VipsImage) int {
@@ -229,7 +233,7 @@ func vipsExifOrientation(image *C.VipsImage) int {
 
 func vipsExifShort(s string) string {
 	i := strings.Index(s, " (")
-	if i > 0 {
+	if i >= 0 {
 		return s[:i]
 	}
 	return s
@@ -369,8 +373,9 @@ func vipsColourspaceIsSupportedBuffer(buf []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	supported := vipsColourspaceIsSupported(image)
 	C.g_object_unref(C.gpointer(image))
-	return vipsColourspaceIsSupported(image), nil
+	return supported, nil
 }
 
 func vipsColourspaceIsSupported(image *C.VipsImage) bool {
