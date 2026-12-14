@@ -209,3 +209,78 @@ func readImage(file string) []byte {
 	defer img.Close()
 	return buf
 }
+
+func TestVipsExifShort(t *testing.T) {
+	cases := []struct {
+		in       string
+		expected string
+	}{
+		{"72/1", "72/1"},
+		{"Jolla (Jolla, ASCII, 6 components, 6 bytes)", "Jolla"},
+		{"(a) b (c)", "(a) b"},
+		{"a(b) c (d)", "a(b) c"},
+		{" (x)", ""},
+		{"", ""},
+	}
+
+	for _, c := range cases {
+		if got := vipsExifShort(c.in); got != c.expected {
+			t.Errorf("vipsExifShort(%q) = %q, want %q", c.in, got, c.expected)
+		}
+	}
+}
+
+// withoutVipsCache turns the libvips operation cache off for one test.
+// The cache holds an extra reference on every image, which hides
+// use-after-unref bugs: with it off, an unreffed image is really freed.
+func withoutVipsCache(t *testing.T) {
+	VipsCacheSetMax(0)
+	VipsCacheSetMaxMem(0)
+	t.Cleanup(func() {
+		VipsCacheSetMax(maxCacheSize)
+		VipsCacheSetMaxMem(maxCacheMem)
+	})
+}
+
+func TestVipsBufferReadsWithoutCache(t *testing.T) {
+	withoutVipsCache(t)
+
+	for _, name := range []string{"test.jpg", "test.png", "test.webp"} {
+		buf := readFile(name)
+		for i := 0; i < 50; i++ {
+			interp, err := ImageInterpretation(buf)
+			if err != nil {
+				t.Fatalf("%s: ImageInterpretation: %s", name, err)
+			}
+			if interp != InterpretationSRGB {
+				t.Fatalf("%s: interpretation %d on call %d, want sRGB (%d)", name, interp, i, InterpretationSRGB)
+			}
+
+			supported, err := ColourspaceIsSupported(buf)
+			if err != nil {
+				t.Fatalf("%s: ColourspaceIsSupported: %s", name, err)
+			}
+			if !supported {
+				t.Fatalf("%s: colourspace reported unsupported on call %d", name, i)
+			}
+		}
+	}
+}
+
+func TestVipsTrimWithoutCache(t *testing.T) {
+	if !(VipsMajorVersion >= 8 && VipsMinorVersion >= 6) {
+		t.Skipf("Skipping this test, libvips doesn't meet version requirement %s >= 8.6", VipsVersion)
+	}
+	withoutVipsCache(t)
+
+	buf := readFile("transparent.png")
+	for i := 0; i < 50; i++ {
+		out, err := NewImage(buf).Trim()
+		if err != nil {
+			t.Fatalf("Trim failed on call %d: %s", i, err)
+		}
+		if err := assertSize(out, 250, 208); err != nil {
+			t.Fatalf("Trim on call %d: %s", i, err)
+		}
+	}
+}

@@ -148,7 +148,7 @@ func VipsCacheDropAll() {
 
 // VipsDebugInfo outputs to stdout libvips collected data. Useful for debugging.
 func VipsDebugInfo() {
-	C.im__print_all()
+	C.vips_object_print_all()
 }
 
 // VipsMemory gets memory info stats from libvips (cache size, memory allocs...)
@@ -216,11 +216,15 @@ func VipsIsTypeSupportedSave(t ImageType) bool {
 }
 
 func vipsExifStringTag(image *C.VipsImage, tag string) string {
-	return vipsExifShort(C.GoString(C.vips_exif_tag(image, C.CString(tag))))
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	return vipsExifShort(C.GoString(C.vips_exif_tag(image, ctag)))
 }
 
 func vipsExifIntTag(image *C.VipsImage, tag string) int {
-	return int(C.vips_exif_tag_to_int(image, C.CString(tag)))
+	ctag := C.CString(tag)
+	defer C.free(unsafe.Pointer(ctag))
+	return int(C.vips_exif_tag_to_int(image, ctag))
 }
 
 func vipsExifOrientation(image *C.VipsImage) int {
@@ -228,8 +232,9 @@ func vipsExifOrientation(image *C.VipsImage) int {
 }
 
 func vipsExifShort(s string) string {
-	if strings.Contains(s, " (") {
-		return s[:strings.Index(s, "(")-1]
+	i := strings.Index(s, " (")
+	if i >= 0 {
+		return s[:i]
 	}
 	return s
 }
@@ -368,8 +373,9 @@ func vipsColourspaceIsSupportedBuffer(buf []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	supported := vipsColourspaceIsSupported(image)
 	C.g_object_unref(C.gpointer(image))
-	return vipsColourspaceIsSupported(image), nil
+	return supported, nil
 }
 
 func vipsColourspaceIsSupported(image *C.VipsImage) bool {
@@ -381,8 +387,9 @@ func vipsInterpretationBuffer(buf []byte) (Interpretation, error) {
 	if err != nil {
 		return InterpretationError, err
 	}
+	interp := vipsInterpretation(image)
 	C.g_object_unref(C.gpointer(image))
-	return vipsInterpretation(image), nil
+	return interp, nil
 }
 
 func vipsInterpretation(image *C.VipsImage) Interpretation {
@@ -570,9 +577,8 @@ func vipsSmartCrop(image *C.VipsImage, width, height int) (*C.VipsImage, error) 
 	return buf, nil
 }
 
+// vipsTrim only reads image; the caller keeps ownership of it.
 func vipsTrim(image *C.VipsImage, background Color, threshold float64) (int, int, int, int, error) {
-	defer C.g_object_unref(C.gpointer(image))
-
 	top := C.int(0)
 	left := C.int(0)
 	width := C.int(0)

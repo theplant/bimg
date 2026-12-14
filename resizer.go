@@ -299,10 +299,12 @@ func extractOrEmbedImage(image *C.VipsImage, o Options) (*C.VipsImage, error) {
 		image, err = vipsEmbed(image, left, top, o.Width, o.Height, o.Extend, o.Background)
 		break
 	case o.Trim:
-		left, top, width, height, err := vipsTrim(image, o.Background, o.Threshold)
-		if err == nil {
-			image, err = vipsExtract(image, left, top, width, height)
+		left, top, width, height, trimErr := vipsTrim(image, o.Background, o.Threshold)
+		if trimErr != nil {
+			C.g_object_unref(C.gpointer(image))
+			return nil, trimErr
 		}
+		image, err = vipsExtract(image, left, top, width, height)
 		break
 	case o.Top != 0 || o.Left != 0 || o.AreaWidth != 0 || o.AreaHeight != 0:
 		if o.AreaWidth == 0 {
